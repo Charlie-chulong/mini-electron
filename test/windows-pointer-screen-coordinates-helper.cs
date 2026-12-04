@@ -25,6 +25,8 @@ internal static class PointerScreenCoordinatesHelper
     [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)] private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll", SetLastError = true)] private static extern bool PostMessage(IntPtr window, uint message, UIntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW", SetLastError = true)]
+    private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, UIntPtr wParam, IntPtr lParam, uint flags, uint timeout, out UIntPtr result);
 
     private static string RectJson(Rect rect)
     {
@@ -71,7 +73,18 @@ internal static class PointerScreenCoordinatesHelper
             IntPtr foregroundBefore = GetForegroundWindow();
             uint message = 0;
             UIntPtr keys = UIntPtr.Zero;
-            if (action != "geometry") {
+            if (action == "displayChanged") {
+                const uint WM_DISPLAYCHANGE = 0x007e;
+                Rect display = monitorInfo.Monitor;
+                if (!PostMessage(window, WM_DISPLAYCHANGE, new UIntPtr(32),
+                    Pack(display.Right - display.Left, display.Bottom - display.Top))) throw new Win32Exception();
+            } else if (action == "workAreaChanged") {
+                const uint WM_SETTINGCHANGE = 0x001a, SPI_SETWORKAREA = 0x002f;
+                const uint SMTO_ABORTIFHUNG = 2;
+                UIntPtr result;
+                if (SendMessageTimeout(window, WM_SETTINGCHANGE, new UIntPtr(SPI_SETWORKAREA),
+                    IntPtr.Zero, SMTO_ABORTIFHUNG, 2000, out result) == IntPtr.Zero) throw new Win32Exception();
+            } else if (action != "geometry") {
                 if (args.Length < 5) throw new ArgumentException("Message action requires client coordinates");
                 clientX = int.Parse(args[3], CultureInfo.InvariantCulture);
                 clientY = int.Parse(args[4], CultureInfo.InvariantCulture);

@@ -505,6 +505,37 @@ public:
         return false;
     }
 
+    bool usesMaximizedWorkArea(HWND window) const
+    {
+        return !m_createWindowParam->isFrame && !m_isFullScreen
+            && ::IsZoomed(window) && !::IsIconic(window);
+    }
+
+    void scheduleMaximizedWorkAreaFit(HWND window)
+    {
+        if (!m_maximizedWorkAreaFitPending && usesMaximizedWorkArea(window)) {
+            // User32 can still be moving the window during a display or DPI
+            // notification. Resolve the monitor after that placement settles.
+            m_maximizedWorkAreaFitPending = !!::PostMessageW(window, WM_REFIT_MAXIMIZED_WORK_AREA, 0, 0);
+        }
+    }
+
+    void fitMaximizedWorkArea(HWND window)
+    {
+        if (!usesMaximizedWorkArea(window))
+            return;
+        MONITORINFO monitor = { sizeof(monitor) };
+        RECT bounds;
+        if (!::GetMonitorInfoW(::MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor)
+            || !::GetWindowRect(window, &bounds) || ::EqualRect(&bounds, &monitor.rcWork)) {
+            return;
+        }
+        const RECT& work = monitor.rcWork;
+        // Reposition without a restore/maximize transition or activation.
+        ::SetWindowPos(window, nullptr, work.left, work.top,
+            work.right - work.left, work.bottom - work.top, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+
     void updateVSyncDisplay(bool force = false)
     {
         if (!m_webContents || !::IsWindow(m_hWnd))
@@ -1833,6 +1864,10 @@ public:
         case WM_D3D_PRESENTATION_DEVICE_LOST:
             onD3DDeviceLost();
             return 0;
+        case WM_REFIT_MAXIMIZED_WORK_AREA:
+            m_maximizedWorkAreaFitPending = false;
+            fitMaximizedWorkArea(hWnd);
+            return 0;
         case WM_NCCALCSIZE:
             if (m_createWindowParam->isFrame)
                 break;
@@ -1997,6 +2032,12 @@ public:
             display::win::ScreenWin::UpdateDisplayInfos();
             updateVSyncDisplay(true);
             publishScreenRects();
+            scheduleMaximizedWorkAreaFit(hWnd);
+            break;
+
+        case WM_SETTINGCHANGE:
+            if (wParam == SPI_SETWORKAREA)
+                scheduleMaximizedWorkAreaFit(hWnd);
             break;
 
         case WM_SYSCOMMAND: {
@@ -2036,6 +2077,8 @@ public:
                 m_isMaximized = true;
             else if (SIZE_RESTORED == wParam)
                 m_isMaximized = false;
+            if (SIZE_MAXIMIZED == wParam && (becameMaximized || wasMinimized))
+                scheduleMaximizedWorkAreaFit(hWnd);
 
             const gfx::Size viewportSize = display::win::ScreenWin::ScreenToDIPSize(
                 m_hWnd, gfx::Size(x, y));
@@ -2309,7 +2352,9 @@ public:
             break;
         case WM_DPICHANGED: {
             display::win::ScreenWin::UpdateDisplayInfos();
-            if (!m_isFullScreen) {
+            if (usesMaximizedWorkArea(hWnd)) {
+                scheduleMaximizedWorkAreaFit(hWnd);
+            } else if (!m_isFullScreen) {
                 RECT* suggested = reinterpret_cast<RECT*>(lParam);
                 ::SetWindowPos(hWnd, nullptr, suggested->left, suggested->top,
                     suggested->right - suggested->left, suggested->bottom - suggested->top,
@@ -3868,6 +3913,7 @@ private:
     bool m_isMaximized;
     bool m_isMinimized;
     bool m_isFullScreen;
+    bool m_maximizedWorkAreaFitPending = false;
     bool m_hasShadow = true;
     bool m_isDocumentEdited;
     bool m_isIgnoreMouseEvents;

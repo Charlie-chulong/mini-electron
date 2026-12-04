@@ -236,6 +236,16 @@ are supported; ordinary framed windows retain their native title bar and menu.
 Native close transitions to the destroyed state before `closed` listeners run;
 `isDestroyed()` reports that state rather than retaining a live-window result.
 
+Maximized frameless windows re-fit to the current monitor's work area after
+display, work-area, or DPI changes without activating the window or changing
+its restore bounds. Normal and fullscreen windows do not use this re-fit path.
+On an unlocked desktop, the native smoke sends notifications only to its own
+test windows; it does not change system display settings:
+
+```sh
+./out/windows-x64/mini-electron.exe --app=test/windows-maximized-work-area-smoke.js
+```
+
 The Windows host declares Per-Monitor V2 DPI awareness and initializes its native
 screen before creating the first window. Window bounds/positions and viewport sizes remain in DIP;
 Viz renders physical pixels at the window's device scale; native textures and
