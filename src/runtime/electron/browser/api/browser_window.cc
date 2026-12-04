@@ -1734,6 +1734,19 @@ public:
             *contact = id;
             ++m_touchCount;
         }
+        if (message == WM_POINTERDOWN && m_touchCount == 1) {
+            const bool focusable = m_createWindowParam && m_createWindowParam->isFocusable;
+            setFocusedBrowserView(m_touchView);
+            if (::GetPropW(hwnd, kPropW) != this || isClosed() || *contact != id)
+                return true;
+            if (focusable && ::GetFocus() != hwnd) {
+                ::SetFocus(hwnd);
+                // WM_SETFOCUS can run application code that closes the
+                // window or cancels this contact. Resolve the target after it.
+                if (::GetPropW(hwnd, kPropW) != this || isClosed() || *contact != id)
+                    return true;
+            }
+        }
 
         if (auto* target = nativeDragContents(m_touchView)) {
             if (m_touchView) {
@@ -1758,11 +1771,6 @@ public:
                 ? (touch.rcContact.bottom - touch.rcContact.top) / 2.0 : 1.0);
             event.Set("pressure", touch.touchMask & TOUCH_MASK_PRESSURE
                 ? touch.pressure / 1024.0 : 0.5);
-            if (message == WM_POINTERDOWN && m_touchCount == 1) {
-                setFocusedBrowserView(m_touchView);
-                if (m_createWindowParam->isFocusable)
-                    ::SetFocus(hwnd);
-            }
             target->sendInput(std::move(event));
         }
         if (message == WM_POINTERUP) {
