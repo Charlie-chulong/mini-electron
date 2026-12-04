@@ -6,6 +6,21 @@
 
 These are historical release and verification records, not a claim that every platform ships every change. npm installer and native runtime versions are independent. See [installation](INSTALLATION.md) and [publishing](RELEASING.md).
 
+### Windows runtime 0.1.47 — maximized window geometry fix
+
+Maximized frameless windows re-fit the current monitor's work area after display,
+work-area, or DPI changes without activating or changing their restore bounds.
+Normal and fullscreen windows are unaffected.
+
+Published [v0.1.47](https://github.com/iris-cat-dev/mini-electron/releases/tag/v0.1.47)
+from [`b04a6c94b`](https://github.com/iris-cat-dev/mini-electron/commit/b04a6c94b48e152fdddd5dcb3f69e3e7e17bac64).
+The extracted Windows x64 runtime passed the native geometry regression on a
+single display at 150% scaling; physical multi-monitor hot-plug was not tested.
+All four release assets matched their local sizes and SHA-256 hashes. A fresh
+unpinned install with the published npm `0.1.13` installer selected `0.1.47`
+through `runtime-v1-win32-x64` and matched the qualified executable hash.
+The macOS channel stays on `0.1.46`; no npm installer was published.
+
 ### macOS runtime 0.1.45 — spaces and punctuation input fix
 
 Apple Silicon macOS-only runtime update. Windows stays at `0.1.43`; the npm
