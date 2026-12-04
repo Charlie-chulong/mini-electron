@@ -2051,6 +2051,7 @@ public:
             m_webContents = nullptr;
 
             IdLiveDetect::get()->deconstructed(m_id);
+            m_live.Reset();
             break;
 
         case WM_TIMER:
@@ -3971,6 +3972,11 @@ private:
             BrowserWindow* self = newWindow(&options, args.This());
             if (!self)
                 return;
+            // An HWND can receive focus and other callbacks after JavaScript
+            // drops its last reference. The native window owns its wrapper
+            // until WM_NCDESTROY removes both native callback entry points.
+            if (self->m_state == WindowInited && ::IsWindow(self->m_hWnd))
+                self->m_live.Reset(isolate, args.This());
             WindowList::getInstance()->addWindow(self);
             if (self->m_webContents && self->m_state == WindowInited
                 && ::IsWindow(self->m_hWnd) && App::getInstance()) {

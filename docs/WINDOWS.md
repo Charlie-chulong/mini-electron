@@ -292,6 +292,11 @@ scrolling, tapping, dragging, and mouse selection:
 node test/windows-touch-interaction-smoke.js --runtime out/windows-x64/runtime-dist/electron.exe
 ```
 
+An open Windows `BrowserWindow` keeps its JavaScript object alive even if the
+app drops its last reference. The native window releases it on destruction.
+`electron.exe --app=test/windows-browser-window-lifetime-smoke.js` checks both
+ends of that lifetime without showing a window or sending desktop input.
+
 The renderer receives the full Windows preferred UI-language list. Language
 configuration made before asynchronous Blink view creation is retained and
 applied with the initial renderer preferences, before the first document attaches.
