@@ -276,6 +276,22 @@ granularity; regressions read these settings without changing them. The engine
 wheel entry point now accepts independent X/Y tick deltas, so C/C++ embedders
 must rebuild against the updated `engine_api.h`.
 
+Windows touch contacts enter the same content hit-testing path as the mouse,
+but retain their touch identity. Scrollable content pans while a finger moves.
+Controls and custom drag regions can handle touch and pointer events directly;
+the engine honors `touch-action` and canceled touch events. Mouse selection,
+mouse wheels, and native window controls retain their existing behavior. The
+runtime does not yet continue a touchscreen pan with inertial fling after
+release.
+
+To check real touch input on Windows, use a touchscreen or a remote client
+that forwards native touch. The following opens an isolated test window for
+scrolling, tapping, dragging, and mouse selection:
+
+```powershell
+node test/windows-touch-interaction-smoke.js --runtime out/windows-x64/runtime-dist/electron.exe
+```
+
 The renderer receives the full Windows preferred UI-language list. Language
 configuration made before asynchronous Blink view creation is retained and
 applied with the initial renderer preferences, before the first document attaches.
